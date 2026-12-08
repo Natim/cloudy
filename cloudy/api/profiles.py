@@ -159,17 +159,19 @@ def create_account(
     request,
     *,
     email: str,
-    password: str,
+    password: str | None,
     first_name: str,
     last_name: str,
     birth_date: date,
     phone: str,
     base_aerodrome: str,
 ) -> User:
-    """Create an active account once the email is proven by a code.
+    """Create an active account once the email is proven by a code or by Google.
 
-    A web sign-up that was never activated is taken over: the code proves the
-    same person owns the address.
+    A web sign-up that was never activated is taken over: the proof shows the
+    same person owns the address. Without a password (Google sign-up) the
+    account can only be opened with Google, until a password is set through
+    "forgot password".
     """
     first_name = first_name.capitalize()
     last_name = last_name.upper()
@@ -179,7 +181,10 @@ def create_account(
     user.first_name = first_name
     user.last_name = last_name
     user.is_active = True
-    user.set_password(password)
+    if password is None:
+        user.set_unusable_password()
+    else:
+        user.set_password(password)
     user.save()
 
     profile = UserProfile.objects.filter(user=user).first() or UserProfile(user=user, dob=birth_date)

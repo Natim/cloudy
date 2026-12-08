@@ -23,6 +23,7 @@ dependencies = [
     "mcp",
     "pillow",
     "psycopg[binary]",
+    "pyjwt[crypto]",
     "python-dateutil",
     "redis",
     "reportlab",

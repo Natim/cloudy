@@ -58,6 +58,7 @@ class UserProfile(models.Model):
     api_key = models.CharField(max_length=50, unique=True, blank=True, null=True)
     # Bumped on password change: mobile API tokens carrying an older value are refused.
     api_token_version = models.PositiveIntegerField(default=0)
+    google_sub = models.CharField(max_length=255, unique=True, blank=True, null=True)
 
     stripe_customer_id = models.CharField(max_length=255, blank=True, default="")
     stripe_subscription_id = models.CharField(max_length=255, blank=True, default="")
