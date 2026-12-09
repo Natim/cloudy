@@ -100,8 +100,3 @@ class GoogleRegistrationIn(Schema):
     base_aerodrome: str | None = Field(
         default=None, validation_alias=AliasChoices("base_aerodrome", "baseAerodrome")
     )
-
-
-class GoogleLinkIn(Schema):
-    id_token: str = Field(validation_alias=AliasChoices("id_token", "idToken"))
-    password: str

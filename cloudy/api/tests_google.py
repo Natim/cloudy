@@ -86,21 +86,16 @@ class GoogleSignInTests(ApiTestCase):
         self.assertEqual(resp.json()["status"], "signed_in")
         self.assertEqual(resp.json()["user_id"], pilot.pk)
 
-    def test_an_address_registered_with_a_password_needs_the_password_once(self, _key):
+    def test_an_address_registered_with_a_password_is_linked_and_signed_in(self, _key):
         token = google_token(email="pilot@example.com")
         resp = self.post("/auth/google", {"idToken": token})
-        self.assertEqual(resp.status_code, 409)
-        self.assertEqual(resp.json()["code"], "GOOGLE_LINK_REQUIRED")
-
-        wrong = self.post("/auth/google/link", {"idToken": token, "password": "not-it"})
-        self.assertEqual(wrong.status_code, 401)
-        self.assertEqual(wrong.json()["code"], "invalid_credentials")
-
-        linked = self.post("/auth/google/link", {"idToken": token, "password": "azeaze"})
-        self.assertEqual(linked.status_code, 200, linked.content)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["status"], "signed_in")
         pilot = User.objects.get(email="pilot@example.com")
+        self.assertEqual(resp.json()["user_id"], pilot.pk)
         self.assertEqual(pilot.userprofile.google_sub, "google-sub-1")
-        self.assertEqual(self.post("/auth/google", {"idToken": token}).json()["status"], "signed_in")
+        # The password keeps working for e-mail sign-in.
+        self.assertTrue(pilot.check_password("azeaze"))
 
     def test_an_account_without_password_is_linked_directly(self, _key):
         pilot = User.objects.get(email="pilot@example.com")
@@ -114,10 +109,15 @@ class GoogleSignInTests(ApiTestCase):
     def test_a_google_account_links_to_one_cloudy_account_only(self, _key):
         other = User.objects.exclude(email="pilot@example.com").filter(userprofile__isnull=False).first()
         UserProfile.objects.filter(user=other).update(google_sub="google-sub-1")
-        token = google_token(email="pilot@example.com")
-        resp = self.post("/auth/google/link", {"idToken": token, "password": "azeaze"})
+        User.objects.filter(pk=other.pk).update(is_active=False)
+        resp = self.post("/auth/google", {"idToken": google_token(email="pilot@example.com")})
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json()["code"], "GOOGLE_ACCOUNT_IN_USE")
+
+    def test_the_link_route_is_gone(self, _key):
+        token = google_token(email="pilot@example.com")
+        resp = self.post("/auth/google/link", {"idToken": token, "password": "azeaze"})
+        self.assertIn(resp.status_code, (404, 405))
 
     def test_registration_refuses_a_taken_address_and_invalid_fields(self, _key):
         taken = self.post(

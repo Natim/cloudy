@@ -31,7 +31,6 @@ from ..schemas.auth import (
     CompleteRegistrationIn,
     EmailIn,
     GoogleAuthOut,
-    GoogleLinkIn,
     GoogleRegistrationIn,
     GoogleTokenIn,
     ResetPasswordIn,
@@ -192,19 +191,14 @@ def auth_google(request: HttpRequest, payload: GoogleTokenIn):
 
     Answers `signed_in` with a session, or `needs_profile` with what Google
     knows of a new pilot (the app then calls /auth/google/complete-registration).
-    An address already registered with a password answers 409
-    GOOGLE_LINK_REQUIRED: the app asks for that password once (/auth/google/link).
+    An address already registered is linked to Google and signed in: Google has
+    verified the address. Its password, if any, keeps working.
     """
     identity = verify_id_token(payload.id_token)
     user = _google_user(identity)
     if user is None:
         user = active_user_for_email(identity.email)
         if user is not None:
-            if user.has_usable_password():
-                raise ApiHttpError(
-                    409, "Confirm the password of this account to link Google", code="GOOGLE_LINK_REQUIRED"
-                )
-            # No password to confirm: Google has proven the address.
             _link_google(user, identity)
     if user is not None:
         return {"status": "signed_in", **token_response(user)}
@@ -233,14 +227,3 @@ def auth_google_complete_registration(request: HttpRequest, payload: GoogleRegis
     user = create_account(request, email=identity.email, password=None, **fields)
     _link_google(user, identity)
     return 201, token_response(user)
-
-
-@router.post("/auth/google/link", response=TokenOut, auth=None)
-def auth_google_link(request: HttpRequest, payload: GoogleLinkIn):
-    """Link Google to the account registered with the same address, once its password is confirmed."""
-    identity = verify_id_token(payload.id_token)
-    user = authenticate(request, username=identity.email, password=payload.password)
-    if user is None:
-        raise invalid_credentials()
-    _link_google(user, identity)
-    return token_response(user)
