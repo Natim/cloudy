@@ -43,6 +43,9 @@ ALLOWED_HOSTS = env(
 
 # Mobile API / MCP JWT (HS256, signed with SECRET_KEY).
 API_JWT_EXPIRY_SECONDS = int(env("API_JWT_EXPIRY_SECONDS", str(60 * 60 * 24 * 30)))
+GOOGLE_OAUTH_CLIENT_IDS = [
+    client_id.strip() for client_id in env("GOOGLE_OAUTH_CLIENT_IDS").split(",") if client_id.strip()
+]
 
 CORS_ALLOWED_ORIGINS = frozenset(
     origin.strip()
